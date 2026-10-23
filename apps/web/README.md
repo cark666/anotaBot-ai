@@ -1,6 +1,6 @@
 # Panel web
 
-SPA Angular del Client Request Hub. Consulta `README.md` en la raíz para la puesta en marcha.
+SPA Angular de AnotaBot IA. Consulta `README.md` en la raíz para la puesta en marcha.
 
 ```bash
 pnpm dev        # API + panel desde la raíz
