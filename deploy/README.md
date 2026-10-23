@@ -144,33 +144,33 @@ Las migraciones pendientes se aplican al arrancar. Revisa los logs después.
 El repositorio incluye:
 
 - `.github/workflows/ci.yml`: instala, genera Prisma, ejecuta `check`, `test` y `build` en cada push y PR.
-- `.github/workflows/deploy.yml`: cuando CI termina en verde en `main`, entra por SSH al servidor y ejecuta `git pull` + `docker compose up --build -d`.
+- `.github/workflows/deploy.yml`: cuando CI termina en verde en `main`, un runner self-hosted del servidor ejecuta `git pull` + `docker compose up --build -d --wait`.
 
-Requisitos en el servidor (una sola vez):
+Instalación del runner (una sola vez, en el servidor):
 
-1. El repo ya está clonado en `/opt/anotabot-ia` y el usuario de despliegue puede ejecutar Docker sin `sudo`.
-2. El servidor tiene una deploy key de solo lectura del repo para poder hacer `git pull`.
-3. El usuario `deploy` autoriza la clave pública de la clave SSH que usará GitHub Actions.
+1. Genera un token de registro desde la raíz del repo:
 
-Secretos del repositorio en **Settings → Secrets and variables → Actions**:
+   ```bash
+   gh api -X POST repos/cark666/anotaBot-ai/actions/runners/registration-token --jq .token
+   ```
 
-| Secreto | Ejemplo | Obligatorio |
-| --- | --- | --- |
-| `SSH_HOST` | `203.0.113.10` | Sí |
-| `SSH_USER` | `deploy` | Sí |
-| `SSH_KEY` | clave privada Ed25519 completa | Sí |
-| `SSH_PORT` | `22` | No |
-| `DEPLOY_PATH` | `/opt/anotabot-ia` | No |
+2. Clona o actualiza el repo y ejecuta el instalador:
 
-Para crear la clave de despliegue:
+   ```bash
+   cd /opt/anotabot-ia
+   git pull --ff-only
+   sudo RUNNER_TOKEN=<token> bash deploy/install-runner.sh
+   ```
 
-```bash
-ssh-keygen -t ed25519 -C "github-actions@anotabot" -f deploy_key -N ""
-# Clave pública -> ~deploy/.ssh/authorized_keys en el servidor
-# Clave privada -> secreto SSH_KEY en GitHub
-```
+3. Comprueba que el runner aparece online:
 
-El primer despliegue automático solo funciona si el servidor ya tiene el clon y el `.env`. Si no, completa antes los pasos 1–4 de este runbook.
+   ```bash
+   gh api repos/cark666/anotaBot-ai/actions/runners --jq '.runners[] | {name,status,labels:[.labels[].name]}'
+   ```
+
+El runner se instala en `/opt/actions-runner`, corre como el usuario que ejecuta `sudo` (normalmente `deploy`) y se registra con las etiquetas `self-hosted,linux,x64,anotabot`. No se guardan claves SSH ni tokens en GitHub.
+
+Requisitos: el repo está en `/opt/anotabot-ia`, el usuario del runner puede escribir en esa carpeta y ejecutar Docker sin `sudo`, y el `.env` de producción ya existe.
 
 ## 7. Backups
 
