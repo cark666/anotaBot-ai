@@ -1,0 +1,215 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Panel</span>
+      <h1>Tareas</h1>
+      <p class="muted">Peticiones recibidas por Telegram y tareas creadas a mano.</p>
+    </div>
+    <button class="btn btn-primary" type="button" (click)="openForm()">
+      + Nueva tarea
+    </button>
+  </header>
+
+  <form class="filters card" [formGroup]="filters" (ngSubmit)="applyFilters()">
+    <label class="field field-grow">
+      <span>Buscar</span>
+      <input type="search" formControlName="q" placeholder="Título o resumen…" />
+    </label>
+
+    <label class="field">
+      <span>Estado</span>
+      <select formControlName="status">
+        <option value="">Todos</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ statusLabels[status] }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Prioridad</span>
+      <select formControlName="priority">
+        <option value="">Todas</option>
+        @for (priority of priorities; track priority) {
+          <option [value]="priority">{{ priorityLabels[priority] }}</option>
+        }
+      </select>
+    </label>
+
+    <button class="btn btn-secondary" type="submit">Aplicar</button>
+  </form>
+
+  @if (loading()) {
+    <div class="card state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Cargando tareas…
+    </div>
+  } @else if (error()) {
+    <div class="card state state-error" role="alert">
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary" type="button" (click)="applyFilters()">
+        Reintentar
+      </button>
+    </div>
+  } @else if (tasks().length === 0) {
+    <div class="card state">
+      <h2>No hay tareas con estos filtros</h2>
+      <p class="muted">Prueba a limpiar la búsqueda o crea una tarea manual.</p>
+      <button class="btn btn-primary" type="button" (click)="openForm()">
+        Crear la primera
+      </button>
+    </div>
+  } @else {
+    <div class="task-grid">
+      @for (task of tasks(); track task.id) {
+        <a class="task-card card" [routerLink]="['/tasks', task.id]">
+          <div class="task-card-main">
+            <div class="badges">
+              <span class="badge" [class]="'badge status-' + task.status">
+                {{ statusLabels[task.status] }}
+              </span>
+              <span class="badge" [class]="'badge priority-' + task.priority">
+                {{ priorityLabels[task.priority] }}
+              </span>
+              <span class="chip">{{ task.category }}</span>
+            </div>
+            <h2>{{ task.title }}</h2>
+            <p class="muted clamp">{{ task.summary }}</p>
+          </div>
+          <div class="task-card-side">
+            <span class="client-name">{{ task.client?.name ?? "Cliente" }}</span>
+            <span class="muted small">{{ formatDateTime(task.updatedAt) }}</span>
+          </div>
+        </a>
+      }
+    </div>
+
+    <nav class="pagination" aria-label="Paginación de tareas">
+      <span class="muted small">
+        Mostrando {{ rangeStart() }}–{{ rangeEnd() }} de {{ total() }}
+      </span>
+      <div class="pagination-actions">
+        <button
+          class="btn btn-ghost"
+          type="button"
+          [disabled]="!hasPrevious()"
+          (click)="goToPage(page() - 1)"
+        >
+          Anterior
+        </button>
+        <span class="page-number">Página {{ page() }}</span>
+        <button
+          class="btn btn-ghost"
+          type="button"
+          [disabled]="!hasNext()"
+          (click)="goToPage(page() + 1)"
+        >
+          Siguiente
+        </button>
+      </div>
+    </nav>
+  }
+</div>
+
+@if (showForm()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <section
+      class="modal card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-task-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Tarea manual</span>
+          <h2 id="new-task-title">Nueva tarea</h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeForm()">
+          ×
+        </button>
+      </header>
+
+      @if (clientsError()) {
+        <p class="alert alert-error" role="alert">{{ clientsError() }}</p>
+      }
+
+      <form [formGroup]="taskForm" (ngSubmit)="createTask()" novalidate>
+        <div class="form-grid">
+          <label class="field">
+            <span>Cliente</span>
+            <select formControlName="clientId">
+              <option value="">Selecciona un cliente</option>
+              @for (client of clients(); track client.id) {
+                <option [value]="client.id">{{ client.name }}</option>
+              }
+            </select>
+            @if (taskForm.controls.clientId.touched && taskForm.controls.clientId.invalid) {
+              <small class="field-error">Selecciona un cliente.</small>
+            }
+          </label>
+
+          <label class="field">
+            <span>Prioridad</span>
+            <select formControlName="priority">
+              @for (priority of priorities; track priority) {
+                <option [value]="priority">{{ priorityLabels[priority] }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="field form-grid-wide">
+            <span>Título</span>
+            <input formControlName="title" maxlength="80" placeholder="Qué hay que hacer" />
+            @if (taskForm.controls.title.touched && taskForm.controls.title.invalid) {
+              <small class="field-error">El título es obligatorio (máx. 80).</small>
+            }
+          </label>
+
+          <label class="field form-grid-wide">
+            <span>Resumen</span>
+            <textarea
+              formControlName="summary"
+              rows="3"
+              maxlength="500"
+              placeholder="Contexto breve de la petición"
+            ></textarea>
+            @if (taskForm.controls.summary.touched && taskForm.controls.summary.invalid) {
+              <small class="field-error">El resumen es obligatorio (máx. 500).</small>
+            }
+          </label>
+
+          <label class="field form-grid-wide">
+            <span>Criterios de aceptación (uno por línea, máximo 5)</span>
+            <textarea
+              formControlName="criteria"
+              rows="4"
+              placeholder="El banner se ve bien en móvil&#10;El enlace abre la página correcta"
+            ></textarea>
+            @if (taskForm.controls.criteria.touched && taskForm.controls.criteria.invalid) {
+              <small class="field-error">Añade al menos un criterio.</small>
+            }
+          </label>
+
+          <label class="field">
+            <span>Categoría</span>
+            <input formControlName="category" maxlength="40" placeholder="contenido" />
+          </label>
+        </div>
+
+        @if (formError()) {
+          <p class="alert alert-error" role="alert">{{ formError() }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button class="btn btn-ghost" type="button" (click)="closeForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">
+            {{ saving() ? "Creando…" : "Crear tarea" }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}

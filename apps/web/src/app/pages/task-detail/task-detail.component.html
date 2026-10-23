@@ -1,0 +1,146 @@
+<div class="page">
+  <a class="back-link" routerLink="/tasks">← Volver a tareas</a>
+
+  @if (loading()) {
+    <div class="card state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Cargando tarea…
+    </div>
+  } @else if (error()) {
+    <div class="card state state-error" role="alert">
+      <p>{{ error() }}</p>
+      <a class="btn btn-secondary" routerLink="/tasks">Volver al listado</a>
+    </div>
+  } @else if (task(); as item) {
+    <header class="page-header detail-header">
+      <div>
+        <div class="badges">
+          <span class="badge" [class]="'badge status-' + item.status">
+            {{ statusLabels[item.status] }}
+          </span>
+          <span class="badge" [class]="'badge priority-' + item.priority">
+            {{ priorityLabels[item.priority] }}
+          </span>
+          <span class="chip">{{ item.category }}</span>
+        </div>
+        <h1>{{ item.title }}</h1>
+        <p class="muted">
+          {{ item.client.name }} · {{ item.source === "telegram" ? "Desde Telegram" : "Creada manualmente" }}
+        </p>
+      </div>
+    </header>
+
+    <div class="detail-layout">
+      <div class="detail-main">
+        <section class="card panel">
+          <h2>Resumen</h2>
+          <p>{{ item.summary }}</p>
+        </section>
+
+        <section class="card panel">
+          <h2>Criterios de aceptación</h2>
+          <ul class="criteria">
+            @for (criterion of item.criteria; track $index) {
+              <li>{{ criterion }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="card panel">
+          <h2>Conversación original</h2>
+          @if (messages().length === 0) {
+            <p class="muted">Esta tarea no tiene mensajes de origen.</p>
+          } @else {
+            <div class="conversation">
+              @for (message of messages(); track message.id) {
+                <article class="message" [class.message-outbound]="message.direction === 'outbound'">
+                  <span class="message-author">
+                    {{ message.direction === "inbound" ? (message.authorName ?? "Cliente") : "Bot" }}
+                  </span>
+                  <p>{{ message.content }}</p>
+                  <time class="muted small">{{ formatDateTime(message.createdAt) }}</time>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="detail-aside">
+        <section class="card panel">
+          <h2>Estado</h2>
+          <label class="field">
+            <span>Cambiar estado</span>
+            <select [value]="selectedStatus()" (change)="onStatusChange($event)">
+              @for (status of allowedStatuses(); track status) {
+                <option [value]="status">{{ statusLabels[status] }}</option>
+              }
+            </select>
+          </label>
+
+          @if (saveError()) {
+            <p class="alert alert-error" role="alert">{{ saveError() }}</p>
+          }
+          @if (success()) {
+            <p class="alert alert-success" role="status">{{ success() }}</p>
+          }
+
+          <button
+            class="btn btn-primary btn-block"
+            type="button"
+            [disabled]="!hasChanged() || saving()"
+            (click)="saveStatus()"
+          >
+            {{ saving() ? "Guardando…" : "Guardar estado" }}
+          </button>
+        </section>
+
+        <section class="card panel">
+          <h2>Datos</h2>
+          <dl class="meta-list">
+            <div>
+              <dt>Cliente</dt>
+              <dd>{{ item.client.name }}</dd>
+            </div>
+            <div>
+              <dt>Creada</dt>
+              <dd>{{ formatDateTime(item.createdAt) }}</dd>
+            </div>
+            <div>
+              <dt>Actualizada</dt>
+              <dd>{{ formatDateTime(item.updatedAt) }}</dd>
+            </div>
+            <div>
+              <dt>Origen</dt>
+              <dd>{{ item.source === "telegram" ? "Telegram" : "Manual" }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card panel">
+          <h2>Actividad</h2>
+          @if (events().length === 0) {
+            <p class="muted">Sin cambios registrados.</p>
+          } @else {
+            <ol class="timeline">
+              @for (event of events(); track event.id) {
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <div>
+                    <strong>{{ eventDescription(event) }}</strong>
+                    <p class="muted small">
+                      {{ formatDateTime(event.createdAt) }}
+                      @if (event.actor?.email) {
+                        · {{ event.actor?.email }}
+                      }
+                    </p>
+                  </div>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</div>

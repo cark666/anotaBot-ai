@@ -1,0 +1,25 @@
+{
+  "name": "anotabot-ia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/run-with-env.mjs pnpm --parallel --filter @anotabot/api --filter @anotabot/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "check": "pnpm -r check",
+    "db:migrate": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api db:migrate",
+    "db:deploy": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api db:deploy",
+    "db:seed": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api db:seed",
+    "db:studio": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api db:studio",
+    "telegram:webhook": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api exec tsx src/telegram/set-webhook.ts",
+    "telegram:webhook:delete": "node scripts/run-with-env.mjs pnpm --filter @anotabot/api exec tsx src/telegram/delete-webhook.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

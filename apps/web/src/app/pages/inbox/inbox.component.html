@@ -1,0 +1,234 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Revisión</span>
+      <h1>Bandeja</h1>
+      <p class="muted">
+        Resúmenes de las conversaciones. Decide si crear la tarea o pedir más
+        información.
+      </p>
+    </div>
+    <button class="btn btn-ghost" type="button" (click)="load()">
+      Actualizar
+    </button>
+  </header>
+
+  @if (success()) {
+    <p class="alert alert-success" role="status">{{ success() }}</p>
+  }
+
+  @if (loading()) {
+    <div class="card state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Cargando bandeja…
+    </div>
+  } @else if (error()) {
+    <div class="card state state-error" role="alert">
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary" type="button" (click)="load()">
+        Reintentar
+      </button>
+    </div>
+  } @else if (drafts().length === 0) {
+    <div class="card state">
+      <h2>No hay resúmenes pendientes</h2>
+      <p class="muted">Cuando un cliente escriba, aparecerá aquí.</p>
+    </div>
+  } @else {
+    <div class="inbox-grid">
+      @for (draft of drafts(); track draft.id) {
+        <article class="card inbox-card">
+          <header class="inbox-card-header">
+            <div>
+              <span class="eyebrow">{{ draft.client.name }}</span>
+              <h2>{{ draft.payload?.title ?? "Resumen" }}</h2>
+            </div>
+            <span class="badge" [class]="draft.status === 'needs_info' ? 'badge status-todo' : 'badge status-in_progress'">
+              {{ draft.status === "needs_info" ? "Esperando respuesta" : "Pendiente" }}
+            </span>
+          </header>
+
+          @if (draft.payload; as summary) {
+            <p>{{ summary.summary }}</p>
+
+            <div class="badges">
+              <span class="badge priority-{{ summary.priority }}">
+                {{ summary.priority }}
+              </span>
+              <span class="chip">{{ summary.category }}</span>
+            </div>
+
+            <h3>Criterios</h3>
+            <ul class="criteria">
+              @for (criterion of summary.criteria; track $index) {
+                <li>{{ criterion }}</li>
+              }
+            </ul>
+
+            @if (summary.missingInfo.length > 0) {
+              <div class="missing">
+                <strong>Datos que faltan</strong>
+                <ul>
+                  @for (item of summary.missingInfo; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          }
+
+          <details class="conversation">
+            <summary>Ver conversación ({{ draft.conversation.messages.length }})</summary>
+            @for (message of draft.conversation.messages; track message.id) {
+              <div class="message" [class.message-outbound]="message.direction === 'outbound'">
+                <span class="message-author">
+                  {{ message.authorName ?? (message.direction === "inbound" ? "Cliente" : "Equipo") }}
+                </span>
+                <p>{{ message.content }}</p>
+              </div>
+            }
+          </details>
+
+          @if (askId() === draft.id) {
+            <div class="ask-box">
+              <label class="field">
+                <span>Pregunta para el cliente</span>
+                <textarea
+                  rows="3"
+                  [value]="question()"
+                  (input)="updateQuestion($event)"
+                  placeholder="¿Qué imagen quieres usar?"
+                ></textarea>
+              </label>
+              @if (askError()) {
+                <p class="alert alert-error" role="alert">{{ askError() }}</p>
+              }
+              <div class="ask-actions">
+                <button class="btn btn-ghost" type="button" (click)="closeAsk()">
+                  Cancelar
+                </button>
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  [disabled]="actionId() === draft.id"
+                  (click)="ask(draft)"
+                >
+                  Enviar pregunta
+                </button>
+              </div>
+            </div>
+          } @else {
+            <footer class="inbox-actions">
+              <button
+                class="btn btn-primary"
+                type="button"
+                [disabled]="actionId() === draft.id"
+                (click)="openConvert(draft)"
+              >
+                Convertir a tarea
+              </button>
+              <button
+                class="btn btn-secondary"
+                type="button"
+                [disabled]="actionId() === draft.id"
+                (click)="openAsk(draft)"
+              >
+                Responder al cliente
+              </button>
+              <button
+                class="btn btn-ghost"
+                type="button"
+                [disabled]="actionId() === draft.id"
+                (click)="discard(draft)"
+              >
+                Descartar
+              </button>
+              <span class="muted small">{{ formatDateTime(draft.createdAt) }}</span>
+            </footer>
+          }
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (converting(); as draft) {
+  <div class="modal-backdrop" (click)="closeConvert()">
+    <section
+      class="modal card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="convert-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Nueva tarea</span>
+          <h2 id="convert-title">{{ draft.client.name }}</h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeConvert()">
+          ×
+        </button>
+      </header>
+
+      <form [formGroup]="convertForm" (ngSubmit)="convert()" novalidate>
+        <label class="field">
+          <span>Título</span>
+          <input formControlName="title" maxlength="80" />
+          @if (convertForm.controls.title.touched && convertForm.controls.title.invalid) {
+            <small class="field-error">El título es obligatorio (máx. 80).</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Resumen</span>
+          <textarea formControlName="summary" rows="3" maxlength="500"></textarea>
+          @if (convertForm.controls.summary.touched && convertForm.controls.summary.invalid) {
+            <small class="field-error">El resumen es obligatorio (máx. 500).</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Criterios (uno por línea, máximo 5)</span>
+          <textarea formControlName="criteria" rows="4"></textarea>
+          @if (convertForm.controls.criteria.touched && convertForm.controls.criteria.invalid) {
+            <small class="field-error">Añade al menos un criterio.</small>
+          }
+        </label>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Prioridad</span>
+            <select formControlName="priority">
+              @for (priority of priorities; track priority) {
+                <option [value]="priority">{{ priorityLabels[priority] }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Categoría</span>
+            <input formControlName="category" maxlength="40" />
+          </label>
+        </div>
+
+        @if (convertError()) {
+          <p class="alert alert-error" role="alert">{{ convertError() }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button class="btn btn-ghost" type="button" (click)="closeConvert()">
+            Cancelar
+          </button>
+          <button
+            class="btn btn-primary"
+            type="submit"
+            [disabled]="actionId() === draft.id"
+          >
+            {{ actionId() === draft.id ? "Creando…" : "Crear tarea" }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}

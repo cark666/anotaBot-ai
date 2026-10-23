@@ -1,0 +1,28 @@
+@if (auth.user(); as user) {
+  <header class="topbar">
+    <a class="brand" routerLink="/tasks">
+      <span class="brand-mark" aria-hidden="true">AB</span>
+      AnotaBot IA
+    </a>
+
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a routerLink="/inbox" routerLinkActive="active">Bandeja</a>
+      <a routerLink="/authorizations" routerLinkActive="active">Autorizaciones</a>
+      <a routerLink="/tasks" routerLinkActive="active">Tareas</a>
+      @if (user.role === "admin") {
+        <a routerLink="/clients" routerLinkActive="active">Clientes</a>
+      }
+    </nav>
+
+    <div class="session">
+      <span class="session-email">{{ user.email }}</span>
+      <button class="btn btn-ghost btn-small" type="button" (click)="logout()">
+        Salir
+      </button>
+    </div>
+  </header>
+}
+
+<main class="app-main">
+  <router-outlet />
+</main>

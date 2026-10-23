@@ -1,0 +1,340 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Administración</span>
+      <h1>Clientes</h1>
+      <p class="muted">
+        Cada cliente puede tener varias personas, cada una con su chat privado.
+      </p>
+    </div>
+    <div class="header-actions">
+      <label class="checkbox">
+        <input
+          type="checkbox"
+          [checked]="showDeleted()"
+          (change)="setShowDeleted($event)"
+        />
+        <span>Mostrar eliminados</span>
+      </label>
+      <button class="btn btn-primary" type="button" (click)="openForm()">
+        + Nuevo cliente
+      </button>
+    </div>
+  </header>
+
+  @if (success()) {
+    <p class="alert alert-success" role="status">{{ success() }}</p>
+  }
+
+  @if (loading()) {
+    <div class="card state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Cargando clientes…
+    </div>
+  } @else if (error()) {
+    <div class="card state state-error" role="alert">
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary" type="button" (click)="load()">
+        Reintentar
+      </button>
+    </div>
+  } @else if (visibleClients().length === 0) {
+    <div class="card state">
+      <h2>{{ showDeleted() ? "No hay clientes eliminados" : "Todavía no hay clientes" }}</h2>
+      <p class="muted">
+        {{ showDeleted() ? "Los clientes eliminados aparecerán aquí." : "Añade el primero para vincular su chat de Telegram." }}
+      </p>
+      @if (!showDeleted()) {
+        <button class="btn btn-primary" type="button" (click)="openForm()">
+          Añadir cliente
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="card table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Chats privados</th>
+            <th>Notificaciones</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (client of visibleClients(); track client.id) {
+            <tr [class.row-deleted]="client.deletedAt !== null">
+              <td>
+                <strong>{{ client.name }}</strong>
+                @if (client.company) {
+                  <span class="muted small block">{{ client.company }}</span>
+                }
+              </td>
+              <td>
+                @if (client.chats.length === 0) {
+                  <span class="muted small">Sin chats</span>
+                } @else {
+                  <div class="chat-list">
+                    @for (chat of client.chats; track chat.id) {
+                      <span class="chat-pill" [class.chat-inactive]="!chat.active">
+                        {{ chat.label ?? "Sin nombre" }}
+                        <span class="mono">{{ chat.telegramChatId }}</span>
+                        @if (chat.isPrimary) {
+                          <span class="badge status-done">Principal</span>
+                        }
+                        @if (!chat.active) {
+                          <span class="badge status-cancelled">Inactivo</span>
+                        }
+                      </span>
+                    }
+                  </div>
+                }
+              </td>
+              <td>
+                @if (client.deletedAt === null) {
+                  <button
+                    class="btn btn-ghost btn-small"
+                    type="button"
+                    [disabled]="togglingId() === client.id"
+                    (click)="toggleNotifications(client)"
+                  >
+                    {{ client.notificationsEnabled ? "Activadas" : "Desactivadas" }}
+                  </button>
+                } @else {
+                  <span class="muted small">—</span>
+                }
+              </td>
+              <td>
+                @if (client.deletedAt !== null) {
+                  <span class="badge status-cancelled">Eliminado</span>
+                } @else {
+                  <span class="badge" [class]="client.active ? 'badge status-done' : 'badge status-cancelled'">
+                    {{ client.active ? "Activo" : "Inactivo" }}
+                  </span>
+                }
+              </td>
+              <td class="actions">
+                @if (client.deletedAt !== null) {
+                  <button
+                    class="btn btn-secondary btn-small"
+                    type="button"
+                    (click)="restoreClient(client)"
+                  >
+                    Restaurar
+                  </button>
+                } @else {
+                  <button
+                    class="btn btn-ghost btn-small"
+                    type="button"
+                    (click)="openChats(client)"
+                  >
+                    Chats
+                  </button>
+                  <button
+                    class="btn btn-ghost btn-small"
+                    type="button"
+                    (click)="openEdit(client)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    class="btn btn-ghost btn-small danger"
+                    type="button"
+                    (click)="removeClient(client)"
+                  >
+                    Eliminar
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (showForm()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <section
+      class="modal card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="client-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">{{ editingId() ? "Edición" : "Alta" }}</span>
+          <h2 id="client-form-title">
+            {{ editingId() ? "Editar cliente" : "Nuevo cliente" }}
+          </h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeForm()">
+          ×
+        </button>
+      </header>
+
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <label class="field">
+          <span>Nombre</span>
+          <input formControlName="name" maxlength="80" placeholder="Acme Studio" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="field-error">El nombre es obligatorio (máx. 80).</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Empresa (opcional)</span>
+          <input formControlName="company" maxlength="80" placeholder="Acme S.L." />
+        </label>
+
+        @if (!editingId()) {
+          <label class="field">
+            <span>Chat de Telegram de la primera persona</span>
+            <input
+              formControlName="telegramChatId"
+              inputmode="numeric"
+              placeholder="100000001"
+            />
+            @if (
+              form.controls.telegramChatId.touched &&
+              form.controls.telegramChatId.invalid
+            ) {
+              <small class="field-error">Introduce un chat numérico válido.</small>
+            }
+          </label>
+
+          <label class="field">
+            <span>Nombre de esa persona (opcional)</span>
+            <input formControlName="chatLabel" maxlength="80" placeholder="Ana" />
+          </label>
+        }
+
+        @if (formError()) {
+          <p class="alert alert-error" role="alert">{{ formError() }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button class="btn btn-ghost" type="button" (click)="closeForm()">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">
+            {{ saving() ? "Guardando…" : editingId() ? "Guardar cambios" : "Crear cliente" }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}
+
+@if (chatClient(); as client) {
+  <div class="modal-backdrop" (click)="closeChats()">
+    <section
+      class="modal card modal-wide"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chat-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Chats privados</span>
+          <h2 id="chat-form-title">{{ client.name }}</h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeChats()">
+          ×
+        </button>
+      </header>
+
+      @if (client.chats.length === 0) {
+        <p class="muted">Este cliente aún no tiene chats vinculados.</p>
+      } @else {
+        <div class="chat-manage-list">
+          @for (chat of client.chats; track chat.id) {
+            <article class="chat-manage-row" [class.chat-inactive]="!chat.active">
+              <div>
+                <strong>{{ chat.label ?? "Sin nombre" }}</strong>
+                <span class="mono block">{{ chat.telegramChatId }}</span>
+              </div>
+              <div class="chat-manage-badges">
+                @if (chat.isPrimary) {
+                  <span class="badge status-done">Principal</span>
+                }
+                <span
+                  class="badge"
+                  [class]="chat.active ? 'badge status-todo' : 'badge status-cancelled'"
+                >
+                  {{ chat.active ? "Activo" : "Inactivo" }}
+                </span>
+              </div>
+              <div class="chat-manage-actions">
+                <button
+                  class="btn btn-ghost btn-small"
+                  type="button"
+                  [disabled]="chat.isPrimary || !chat.active"
+                  (click)="setPrimary(client, chat)"
+                >
+                  Hacer principal
+                </button>
+                <button
+                  class="btn btn-ghost btn-small"
+                  type="button"
+                  (click)="toggleChat(client, chat)"
+                >
+                  {{ chat.active ? "Desactivar" : "Activar" }}
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      <hr class="divider" />
+
+      <h3>Añadir otra persona</h3>
+      <form [formGroup]="chatForm" (ngSubmit)="addChat()" novalidate>
+        <div class="form-grid">
+          <label class="field">
+            <span>Chat de Telegram</span>
+            <input
+              formControlName="telegramChatId"
+              inputmode="numeric"
+              placeholder="100000004"
+            />
+            @if (
+              chatForm.controls.telegramChatId.touched &&
+              chatForm.controls.telegramChatId.invalid
+            ) {
+              <small class="field-error">Introduce un chat numérico válido.</small>
+            }
+          </label>
+
+          <label class="field">
+            <span>Nombre de la persona</span>
+            <input formControlName="label" maxlength="80" placeholder="Luis" />
+          </label>
+        </div>
+
+        <label class="checkbox">
+          <input type="checkbox" formControlName="isPrimary" />
+          <span>Usar como chat principal para notificaciones</span>
+        </label>
+
+        @if (chatError()) {
+          <p class="alert alert-error" role="alert">{{ chatError() }}</p>
+        }
+
+        <footer class="modal-actions">
+          <button class="btn btn-ghost" type="button" (click)="closeChats()">
+            Cerrar
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="chatSaving()">
+            {{ chatSaving() ? "Añadiendo…" : "Añadir chat" }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}

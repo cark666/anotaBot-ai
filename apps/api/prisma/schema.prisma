@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String      @id
+  email        String      @unique
+  passwordHash String
+  role         String
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  createdTasks Task[]      @relation("TaskCreatedBy")
+  events       TaskEvent[]
+}
+
+model Client {
+  id                   String         @id
+  name                 String
+  company              String?
+  timezone             String         @default("Europe/Madrid")
+  notificationsEnabled Boolean        @default(true)
+  active               Boolean        @default(true)
+  isDemo               Boolean        @default(false)
+  deletedAt            DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  chats                TelegramChat[]
+  conversations        Conversation[]
+  drafts               TaskDraft[]
+  tasks                Task[]
+
+  @@index([active])
+  @@index([deletedAt])
+  @@index([isDemo])
+}
+
+model TelegramChat {
+  id             String   @id
+  clientId       String
+  telegramChatId String   @unique
+  label          String?
+  isPrimary      Boolean  @default(false)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  client         Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, active])
+}
+
+model ContactRequest {
+  id               String   @id
+  telegramChatId   String   @unique
+  authorTelegramId String?
+  authorName       String?
+  authorUsername   String?
+  company          String?
+  message          String
+  status           String   @default("pending")
+  clientId         String?
+  chatId           String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  resolvedAt       DateTime?
+
+  @@index([status, createdAt])
+}
+
+model Conversation {
+  id            String     @id
+  clientId      String
+  chatId        String?
+  status        String     @default("open")
+  startedAt     DateTime   @default(now())
+  lastMessageAt DateTime   @default(now())
+  closedAt      DateTime?
+  client        Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  messages      Message[]
+  drafts        TaskDraft[]
+
+  @@index([clientId, status])
+  @@index([chatId, status])
+}
+
+model Message {
+  id                String       @id
+  conversationId    String
+  chatId            String?
+  authorTelegramId  String?
+  authorName        String?
+  authorUsername    String?
+  telegramMessageId String?
+  direction         String
+  content           String
+  aiModel           String?
+  tokensIn          Int?
+  tokensOut         Int?
+  createdAt         DateTime     @default(now())
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, telegramMessageId])
+  @@index([conversationId, createdAt])
+  @@index([chatId, createdAt])
+}
+
+model TaskDraft {
+  id             String       @id
+  conversationId String
+  clientId       String
+  payload        String
+  status         String       @default("pending")
+  taskId         String?      @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  client         Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  task           Task?        @relation("DraftToTask", fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, status])
+}
+
+model Task {
+  id          String      @id
+  clientId    String
+  title       String
+  summary     String
+  criteria    String
+  status      String      @default("backlog")
+  priority    String      @default("medium")
+  category    String      @default("other")
+  source      String      @default("manual")
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  closedAt    DateTime?
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  createdBy   User?       @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  draft       TaskDraft?  @relation("DraftToTask")
+  events      TaskEvent[]
+
+  @@index([clientId, status])
+  @@index([status, priority])
+}
+
+model TaskEvent {
+  id        String   @id
+  taskId    String
+  type      String
+  fromValue String?
+  toValue   String?
+  actorType String
+  actorId   String?
+  metadata  String?
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+}
+
+model ProcessedUpdate {
+  updateId    String   @id
+  processedAt DateTime @default(now())
+}

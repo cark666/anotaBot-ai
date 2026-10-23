@@ -1,0 +1,115 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Acceso</span>
+      <h1>Autorizaciones</h1>
+      <p class="muted">
+        Personas que han escrito al bot y aún no están vinculadas a un cliente.
+      </p>
+    </div>
+    <button class="btn btn-ghost" type="button" (click)="load()">
+      Actualizar
+    </button>
+  </header>
+
+  @if (success()) {
+    <p class="alert alert-success" role="status">{{ success() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (loading()) {
+    <div class="card state" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      Cargando solicitudes…
+    </div>
+  } @else if (requests().length === 0) {
+    <div class="card state">
+      <h2>No hay solicitudes pendientes</h2>
+      <p class="muted">
+        Cuando alguien desconocido escriba al bot, aparecerá aquí.
+      </p>
+    </div>
+  } @else {
+    <div class="request-grid">
+      @for (request of requests(); track request.id) {
+        <article class="card request-card">
+          <header>
+            <div>
+              <span class="eyebrow">Solicitud</span>
+              <h2>{{ request.authorName ?? "Sin nombre" }}</h2>
+              <p class="muted small">
+                @if (request.authorUsername) {
+                  &#64;{{ request.authorUsername }} ·
+                }
+                Chat {{ request.telegramChatId }} ·
+                {{ formatDateTime(request.createdAt) }}
+              </p>
+              <p class="company-line">
+                Empresa:
+                <strong>{{ request.company ?? "pendiente de respuesta" }}</strong>
+              </p>
+            </div>
+            @if (request.status === "awaiting_company") {
+              <span class="badge status-todo">Falta empresa</span>
+            }
+          </header>
+
+          <blockquote>{{ request.message }}</blockquote>
+
+          <div class="auth-form">
+            <label class="field">
+              <span>Vincular a un cliente existente</span>
+              <select (change)="setClient(request.id, $event)">
+                <option value="">Selecciona un cliente</option>
+                @for (client of clients(); track client.id) {
+                  <option [value]="client.id">{{ client.name }}</option>
+                }
+              </select>
+            </label>
+
+            <span class="or">o</span>
+
+            <label class="field">
+              <span>Crear un cliente nuevo</span>
+              <input
+                placeholder="Nombre del cliente"
+                (input)="setNewClientName(request.id, $event)"
+              />
+            </label>
+          </div>
+
+          <footer class="request-actions">
+            @if (request.company) {
+              <button
+                class="btn btn-primary"
+                type="button"
+                [disabled]="actionId() === request.id"
+                (click)="approve(request, true)"
+              >
+                Crear empresa «{{ request.company }}»
+              </button>
+            }
+            <button
+              class="btn btn-secondary"
+              type="button"
+              [disabled]="actionId() === request.id"
+              (click)="approve(request)"
+            >
+              Autorizar selección
+            </button>
+            <button
+              class="btn btn-ghost"
+              type="button"
+              [disabled]="actionId() === request.id"
+              (click)="reject(request)"
+            >
+              Rechazar
+            </button>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+</div>
