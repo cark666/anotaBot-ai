@@ -25,6 +25,15 @@ chown "$RUNNER_USER":"$RUNNER_USER" "$RUNNER_DIR"
 
 cd "$RUNNER_DIR"
 
+case "$(uname -m)" in
+  x86_64) RUNNER_ARCH="x64" ;;
+  aarch64|arm64) RUNNER_ARCH="arm64" ;;
+  *)
+    echo "Arquitectura no soportada: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
 if [ -f .runner ]; then
   echo "El runner ya está configurado en $RUNNER_DIR; se reinicia el servicio."
   ./svc.sh start || true
@@ -40,9 +49,9 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
-echo "Instalando GitHub Actions runner v${VERSION}..."
+echo "Instalando GitHub Actions runner v${VERSION} (${RUNNER_ARCH})..."
 curl -fsSL -o runner.tar.gz \
-  "https://github.com/actions/runner/releases/download/v${VERSION}/actions-runner-linux-x64-${VERSION}.tar.gz"
+  "https://github.com/actions/runner/releases/download/v${VERSION}/actions-runner-linux-${RUNNER_ARCH}-${VERSION}.tar.gz"
 tar xzf runner.tar.gz
 rm -f runner.tar.gz
 
@@ -54,7 +63,7 @@ sudo -u "$RUNNER_USER" ./config.sh \
   --url "$REPO_URL" \
   --token "$TOKEN" \
   --name "anotabot-$(hostname)" \
-  --labels "self-hosted,linux,x64,anotabot" \
+  --labels "self-hosted,linux,${RUNNER_ARCH},anotabot" \
   --unattended \
   --replace
 

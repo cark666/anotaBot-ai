@@ -168,7 +168,7 @@ Instalación del runner (una sola vez, en el servidor):
    gh api repos/cark666/anotaBot-ai/actions/runners --jq '.runners[] | {name,status,labels:[.labels[].name]}'
    ```
 
-El runner se instala en `/opt/actions-runner`, corre como el usuario que ejecuta `sudo` (normalmente `deploy`) y se registra con las etiquetas `self-hosted,linux,x64,anotabot`. No se guardan claves SSH ni tokens en GitHub.
+El runner se instala en `/opt/actions-runner`, corre como el usuario que ejecuta `sudo` (normalmente `deploy`) y se registra con las etiquetas `self-hosted,linux,<arch>,anotabot`. No se guardan claves SSH ni tokens en GitHub.
 
 Requisitos: el repo está en `/opt/anotabot-ia`, el usuario del runner puede escribir en esa carpeta y ejecutar Docker sin `sudo`, y el `.env` de producción ya existe.
 
