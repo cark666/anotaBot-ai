@@ -172,6 +172,8 @@ El runner se instala en `/opt/actions-runner`, corre como el usuario que ejecuta
 
 Requisitos: el repo está en `/opt/anotabot-ia`, el usuario del runner puede escribir en esa carpeta y ejecutar Docker sin `sudo`, y el `.env` de producción ya existe.
 
+El workflow usa el proyecto compose `client-request-hub` para conservar el volumen SQLite de la instalación anterior. Si migras los volúmenes a `anotabot-ia`, actualiza `-p client-request-hub` en `.github/workflows/deploy.yml`.
+
 ## 7. Backups
 
 El script usa `sqlite3 .backup`, que es seguro con la base en uso:
